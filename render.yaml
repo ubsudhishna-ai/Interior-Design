@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: roomcraft-ai
+    runtime: node
+    plan: starter
+    buildCommand: npm ci && npm run build
+    startCommand: npm run start
+    healthCheckPath: /
+    disk:
+      name: roomcraft-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: ROOMCRAFT_DATA_DIR
+        value: /var/data
+      - key: ROOMCRAFT_UPLOAD_DIR
+        value: /var/data/uploads
