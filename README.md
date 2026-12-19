@@ -14,9 +14,9 @@ Upload room photos, configure real-world dimensions, specify furniture requireme
 - **Layout generation:** Generate a starting arrangement and see a placement score and warnings for boundaries, overlaps, doors, and windows.
 - **Design palette:** Review and copy suggested color swatches for the selected style.
 - **Exports:** Download the floor plan as a PNG or save the complete project as JSON.
-- **Local persistence:** Projects are stored as JSON files in `data/projects`.
+- **Local persistence:** Projects and photos are stored in the visitor's browser using IndexedDB.
 
-The current planner uses a deterministic mock adapter. Uploaded photos are stored as references; they are not yet analyzed by a live vision model. The local JSON store is intended for development and single-instance use, not serverless or multi-instance production hosting.
+The planner uses a deterministic mock adapter. Projects and photos stay in the visitor's browser and do not sync between people or devices. Uploaded photos are not analyzed by a live vision model.
 
 ---
 
@@ -26,7 +26,7 @@ The current planner uses a deterministic mock adapter. Uploaded photos are store
 - **Styling & Motion:** Tailwind CSS, [Framer Motion](https://framer.com), Lucide Icons
 - **Validation & Solver:** Zod schema validation + deterministic spatial boundary and clearance checks
 - **AI Layer:** Deterministic mock adapter (no external AI key required)
-- **Storage:** Local file-backed JSON persistence
+- **Storage:** Browser-local IndexedDB
 
 ---
 
@@ -49,19 +49,24 @@ npm run dev
 ```
 Open [http://localhost:3000](http://localhost:3000) in your browser to launch the studio.
 
-### Deploy to Render
+### Publish the free website
 
-Create a Blueprint in Render from this repository and select `render.yaml`. The Blueprint builds and starts the Next.js app and provisions a persistent disk for saved projects and uploaded photos. Render's persistent disks require a paid web service plan.
+The GitHub Actions workflow builds and publishes the static site to GitHub Pages whenever changes are pushed to `main`. Enable **Settings → Pages → Build and deployment → Source → GitHub Actions** once in the repository settings. The public URL is:
 
-For other Node.js hosts with a persistent, writable filesystem, install Node.js 18.17 or newer and run:
-
-```bash
-npm ci
-npm run build
-npm run start
+```text
+https://ubsudhishna-ai.github.io/Interior-Design/
 ```
 
-The app listens on port `3000` by default. Set `ROOMCRAFT_DATA_DIR` and `ROOMCRAFT_UPLOAD_DIR` to persistent locations if your host does not preserve the app filesystem. Serverless or ephemeral filesystems will lose projects and photos; use a hosted database and object store before deploying to those platforms.
+The studio works without a server; each visitor's rooms and photos stay in that visitor's browser. Clearing browser data removes them.
+
+### Run locally
+
+```bash
+npm install
+npm run dev
+```
+
+`npm run build` creates the static site in `out/` and excludes local uploaded files.
 
 ---
 
@@ -70,7 +75,6 @@ The app listens on port `3000` by default. Set `ROOMCRAFT_DATA_DIR` and `ROOMCRA
 ```text
 ├── src/
 │   ├── app/
-│   │   ├── api/                 # Project persistence, generation & photo uploads
 │   │   ├── studio/page.tsx      # Interactive design workspace
 │   │   ├── page.tsx             # Landing page
 │   │   └── globals.css
@@ -79,9 +83,9 @@ The app listens on port `3000` by default. Set `ROOMCRAFT_DATA_DIR` and `ROOMCRA
 │   │   ├── ai/                  # Deterministic mock layout adapter
 │   │   ├── schemas/             # Zod schemas for projects and layout data
 │   │   ├── solver/              # Layout boundaries and clearance checks
-│   │   └── storage/             # Local JSON project persistence
+│   │   └── storage/             # Browser-local IndexedDB persistence
 │   └── types/domain.ts          # Shared application types
-└── public/uploads/              # Local storage for uploaded room photos
+└── public/                      # Static assets
 ```
 
 ---
@@ -92,7 +96,6 @@ The app listens on port `3000` by default. Set `ROOMCRAFT_DATA_DIR` and `ROOMCRA
 | :--- | :--- |
 | `npm run dev` | Starts the local development server |
 | `npm run build` | Creates an optimized production build |
-| `npm run start` | Runs the built production server |
 | `npm run lint` | Runs ESLint across the codebase |
 | `npm run typecheck` | Runs TypeScript compiler checks |
 

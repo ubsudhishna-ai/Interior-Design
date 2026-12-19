@@ -32,6 +32,7 @@ export default function HomePage() {
                 Upload photos, configure real-world dimensions, specify furniture requirements, 
                 and generate an ergonomic placement plan paired with an interactive 2D floor plan canvas.
               </p>
+              <p className="mb-8 text-sm text-warm-gray">Your projects are saved privately in this browser.</p>
               <Link href="/studio" className="btn btn-primary text-base px-8 py-3 inline-flex">
                 <Sparkles className="h-5 w-5" />
                 Launch Studio

@@ -19,9 +19,14 @@ import {
   Trash2,
 } from 'lucide-react'
 import { getAllCatalogItems } from '@/data/catalog'
-import type { FurnitureItem, RoomProject, SolverViolation, UploadedPhoto, WallOpening } from '@/types/domain'
+import { getAllRoomPresets } from '@/data/room-presets'
+import { MockAIAdapter } from '@/lib/ai/mock-adapter'
+import { validateLayout } from '@/lib/solver'
+import { deleteBrowserPhoto, getBrowserProjects, saveBrowserPhoto, saveBrowserProject } from '@/lib/storage/browser'
+import type { FurnitureItem, RoomProject, SolverConfig, SolverViolation, UploadedPhoto, WallOpening } from '@/types/domain'
 
 const catalog = getAllCatalogItems()
+const aiAdapter = new MockAIAdapter()
 
 const roomLabels: Record<string, string> = {
   'living-room': 'Living room',
@@ -33,18 +38,6 @@ const roomLabels: Record<string, string> = {
   'kids-room': 'Kids room',
   bathroom: 'Bathroom',
   balcony: 'Balcony',
-}
-
-async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(url, {
-    ...init,
-    headers: { 'Content-Type': 'application/json', ...init?.headers },
-  })
-  const result = await response.json()
-  if (!response.ok) {
-    throw new Error(result.error ?? 'The request could not be completed.')
-  }
-  return result as T
 }
 
 function createBlankProject() {
@@ -104,9 +97,19 @@ export default function StudioPage() {
     setLoading(true)
     setError('')
     try {
-      const result = await requestJson<{ projects: RoomProject[] }>('/api/projects')
-      setProjects(result.projects)
-      setProject(current => current ? result.projects.find(item => item.id === current.id) ?? result.projects[0] ?? null : result.projects[0] ?? null)
+      let loadedProjects = await getBrowserProjects()
+      if (loadedProjects.length === 0) {
+        const now = new Date().toISOString()
+        loadedProjects = getAllRoomPresets().map((preset, index) => ({
+          ...preset,
+          id: crypto.randomUUID(),
+          createdAt: new Date(Date.now() - index * 1000).toISOString(),
+          updatedAt: now,
+        }))
+        await Promise.all(loadedProjects.map(saveBrowserProject))
+      }
+      setProjects(loadedProjects)
+      setProject(current => current ? loadedProjects.find(item => item.id === current.id) ?? loadedProjects[0] ?? null : loadedProjects[0] ?? null)
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not load projects.')
     } finally {
@@ -118,20 +121,18 @@ export default function StudioPage() {
     void loadProjects()
   }, [loadProjects])
 
-  const persist = useCallback(async (nextProject: RoomProject, patch: Partial<RoomProject>) => {
-    setProject(nextProject)
-    setProjects(current => current.map(item => item.id === nextProject.id ? nextProject : item))
+  const persist = useCallback(async (nextProject: RoomProject): Promise<boolean> => {
+    const savedProject = { ...nextProject, updatedAt: new Date().toISOString() }
     try {
-      const result = await requestJson<{ project: RoomProject }>(`/api/projects/${nextProject.id}`, {
-        method: 'PATCH',
-        body: JSON.stringify(patch),
-      })
-      setProject(result.project)
-      setProjects(current => current.map(item => item.id === result.project.id ? result.project : item))
+      await saveBrowserProject(savedProject)
+      setProject(savedProject)
+      setProjects(current => current.map(item => item.id === savedProject.id ? savedProject : item))
       setNotice('Saved')
       window.setTimeout(() => setNotice(''), 1800)
+      return true
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not save your changes.')
+      return false
     }
   }, [])
 
@@ -139,13 +140,18 @@ export default function StudioPage() {
     setBusy(true)
     setError('')
     try {
-      const result = await requestJson<{ project: RoomProject }>('/api/projects', {
-        method: 'POST',
-        body: JSON.stringify(createBlankProject()),
-      })
-      setProjects(current => [result.project, ...current])
-      setProject(result.project)
+      const now = new Date().toISOString()
+      const newProject: RoomProject = {
+        ...createBlankProject(),
+        id: crypto.randomUUID(),
+        createdAt: now,
+        updatedAt: now,
+      }
+      await saveBrowserProject(newProject)
+      setProjects(current => [newProject, ...current])
+      setProject(newProject)
       setSelectedId(null)
+      setSolverSummary(null)
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not create a room.')
     } finally {
@@ -161,7 +167,7 @@ export default function StudioPage() {
   const saveLayout = async (nextLayout = layoutRef.current) => {
     if (!project) return
     const nextProject = { ...project, layout: nextLayout }
-    await persist(nextProject, { layout: nextLayout })
+    await persist(nextProject)
   }
 
   const addItem = async (catalogId: string) => {
@@ -198,13 +204,29 @@ export default function StudioPage() {
     setBusy(true)
     setError('')
     try {
-      const result = await requestJson<{ project: RoomProject; solverResult: { score: number; violations: SolverViolation[] } }>(`/api/projects/${project.id}/generate`, {
-        method: 'POST',
-        body: JSON.stringify({ projectId: project.id, lockedItemIds: layout.filter(item => item.locked).map(item => item.id) }),
-      })
-      setProject(result.project)
-      setProjects(current => current.map(item => item.id === result.project.id ? result.project : item))
-      setSolverSummary(result.solverResult)
+      const lockedItemIds = layout.filter(item => item.locked).map(item => item.id)
+      const config: SolverConfig = {
+        gridSize: 6,
+        minClearance: 30,
+        doorSwingClearance: 36,
+        windowClearance: 12,
+        wallHugOffset: 2,
+        unit: project.dimensions.unit,
+      }
+      const aiResult = project.layout.length === 0
+        ? await aiAdapter.generateLayout(project.dimensions, project.requirements)
+        : await aiAdapter.refineLayout(project.layout, project.dimensions, project.requirements, lockedItemIds)
+      const solverResult = validateLayout(aiResult.suggestedLayout, project.dimensions, config, lockedItemIds)
+      const updatedProject = {
+        ...project,
+        layout: solverResult.items,
+        designBrief: aiResult.designBrief,
+        updatedAt: new Date().toISOString(),
+      }
+      await saveBrowserProject(updatedProject)
+      setProject(updatedProject)
+      setProjects(current => current.map(item => item.id === updatedProject.id ? updatedProject : item))
+      setSolverSummary({ score: solverResult.score, violations: solverResult.violations })
       setSelectedId(null)
       setNotice('Layout generated')
       window.setTimeout(() => setNotice(''), 2200)
@@ -218,7 +240,7 @@ export default function StudioPage() {
   const updateRoomDimension = async (key: 'width' | 'length', value: number) => {
     if (!project || !Number.isFinite(value) || value <= 0) return
     const dimensions = { ...project.dimensions, [key]: value }
-    await persist({ ...project, dimensions }, { dimensions })
+    await persist({ ...project, dimensions })
   }
 
   const addOpening = async (type: WallOpening['type']) => {
@@ -233,7 +255,7 @@ export default function StudioPage() {
       ...(type === 'door' ? { swing: 'in' as const } : {}),
     }
     const dimensions = { ...project.dimensions, wallOpenings: [...project.dimensions.wallOpenings, opening] }
-    await persist({ ...project, dimensions }, { dimensions })
+    await persist({ ...project, dimensions })
   }
 
   const removeOpening = async (openingId: string) => {
@@ -242,25 +264,47 @@ export default function StudioPage() {
       ...project.dimensions,
       wallOpenings: project.dimensions.wallOpenings.filter(opening => opening.id !== openingId),
     }
-    await persist({ ...project, dimensions }, { dimensions })
+    await persist({ ...project, dimensions })
   }
 
   const uploadPhotos = async (files: File[]) => {
     if (!project || files.length === 0) return
     setBusy(true)
     setError('')
+    const addedPhotos: UploadedPhoto[] = []
     try {
       const photos: UploadedPhoto[] = [...project.photos]
       for (const file of files) {
-        const formData = new FormData()
-        formData.append('file', file)
-        const response = await fetch('/api/upload', { method: 'POST', body: formData })
-        const result = await response.json()
-        if (!response.ok) throw new Error(result.error ?? `Could not upload ${file.name}.`)
-        photos.push({ ...result.photo, order: photos.length })
+        if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+          throw new Error(`${file.name} is not a supported image. Use JPEG, PNG, or WebP.`)
+        }
+        if (file.size > 10 * 1024 * 1024) {
+          throw new Error(`${file.name} is too large. The maximum image size is 10 MB.`)
+        }
+        const id = crypto.randomUUID()
+        await saveBrowserPhoto(id, file)
+        const photo: UploadedPhoto = {
+          id,
+          previewUrl: URL.createObjectURL(file),
+          name: file.name,
+          size: file.size,
+          tags: [],
+          order: photos.length,
+        }
+        addedPhotos.push(photo)
+        photos.push(photo)
       }
-      await persist({ ...project, photos }, { photos })
+      if (!await persist({ ...project, photos })) {
+        for (const photo of addedPhotos) {
+          URL.revokeObjectURL(photo.previewUrl)
+          await deleteBrowserPhoto(photo.id)
+        }
+      }
     } catch (cause) {
+      for (const photo of addedPhotos) {
+        URL.revokeObjectURL(photo.previewUrl)
+        await deleteBrowserPhoto(photo.id)
+      }
       setError(cause instanceof Error ? cause.message : 'Could not upload photos.')
     } finally {
       setBusy(false)
@@ -270,14 +314,11 @@ export default function StudioPage() {
   const removePhoto = async (photo: UploadedPhoto) => {
     if (!project) return
     try {
-      const filename = photo.previewUrl.split('/').pop()
-      if (filename) {
-        const response = await fetch(`/api/upload?filename=${encodeURIComponent(filename)}`, { method: 'DELETE' })
-        const result = await response.json()
-        if (!response.ok) throw new Error(result.error ?? 'Could not remove photo.')
-      }
       const photos = project.photos.filter(item => item.id !== photo.id)
-      await persist({ ...project, photos }, { photos })
+      if (await persist({ ...project, photos })) {
+        if (photo.previewUrl.startsWith('blob:')) URL.revokeObjectURL(photo.previewUrl)
+        await deleteBrowserPhoto(photo.id)
+      }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not remove photo.')
     }
@@ -416,9 +457,10 @@ export default function StudioPage() {
                 <Plus size={17} />
               </button>
             </div>
+            <p className="mb-3 text-xs text-[#969188]">Saved only in this browser.</p>
             <div className="space-y-2">
               {projects.map(item => (
-                <button key={item.id} type="button" onClick={() => { setProject(item); setSelectedId(null) }} className={`w-full rounded-xl border p-3 text-left transition ${item.id === project.id ? 'border-[#bc674d] bg-[#fbf4f0]' : 'border-transparent bg-[#f8f6f2] hover:border-[#e7e2d9]'}`}>
+                <button key={item.id} type="button" onClick={() => { setProject(item); setSelectedId(null); setSolverSummary(null) }} className={`w-full rounded-xl border p-3 text-left transition ${item.id === project.id ? 'border-[#bc674d] bg-[#fbf4f0]' : 'border-transparent bg-[#f8f6f2] hover:border-[#e7e2d9]'}`}>
                   <span className="block truncate text-sm font-medium">{item.name}</span>
                   <span className="mt-1 block text-xs text-[#8c887f]">{roomLabels[item.roomType] ?? item.roomType} · {item.dimensions.width} × {item.dimensions.length} ft</span>
                 </button>

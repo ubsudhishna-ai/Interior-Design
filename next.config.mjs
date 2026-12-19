@@ -1,13 +1,10 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  output: 'export',
+  basePath: '/Interior-Design',
+  trailingSlash: true,
   images: {
-    remotePatterns: [
-      { protocol: 'https', hostname: '**' },
-    ],
-    formats: ['image/avif', 'image/webp'],
-  },
-  experimental: {
-    serverActions: { bodySizeLimit: '10mb' },
+    unoptimized: true,
   },
 }
 
