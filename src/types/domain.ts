@@ -83,6 +83,29 @@ export interface FurnitureItem {
   locked: boolean
   variant?: string
   color?: string
+  productId?: string
+}
+
+export type WallFinish = 'paint' | 'limewash' | 'brick' | 'fluted-wood'
+export type FloorFinish = 'warm-oak' | 'herringbone' | 'vitrified-tile' | 'marble' | 'polished-concrete'
+export type RugFinish = 'jute' | 'persian' | 'boucle'
+export type WoodTone = 'teak' | 'walnut' | 'ash' | 'white-oak'
+export type UpholsteryFinish = 'linen' | 'velvet' | 'boucle' | 'leather'
+export type MetalFinish = 'matte-black' | 'brushed-brass' | 'chrome'
+
+export interface FurnitureFinish {
+  woodTone: WoodTone
+  upholstery: UpholsteryFinish
+  metal: MetalFinish
+}
+
+export interface RoomFinishes {
+  wallColor: string
+  wallFinish: WallFinish
+  accentWall: boolean
+  floorFinish: FloorFinish
+  rugFinish: RugFinish
+  furniture: Record<string, FurnitureFinish>
 }
 
 export interface MustHaveItem {
@@ -141,6 +164,7 @@ export interface RoomRequirements {
   mustHaveItems: MustHaveItem[]
   aestheticStyle: AestheticStyle
   budgetTier: 'economy' | 'mid-range' | 'premium' | 'luxury'
+  targetBudget?: number
   vastuEnabled: boolean
   clearanceRules: boolean
   colorPalette?: ColorPalette
@@ -208,6 +232,7 @@ export interface RoomProject {
   dimensions: RoomDimensions
   requirements: RoomRequirements
   layout: FurnitureItem[]
+  finishes?: RoomFinishes
   designBrief?: DesignBrief
   thumbnailUrl?: string
 }

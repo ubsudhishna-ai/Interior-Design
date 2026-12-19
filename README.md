@@ -3,7 +3,7 @@ It helps you design interior of the house
 # RoomCraft AI
 
 **An interactive AI-assisted house interior design and spatial planning studio.**  
-Upload room photos, configure real-world dimensions, specify furniture requirements, and generate an ergonomic placement plan paired with an interactive 2D floor plan canvas.
+Upload room photos, configure real-world dimensions, specify furniture requirements, and generate an ergonomic placement plan with synchronized 2D and 3D room views.
 
 ---
 
@@ -11,12 +11,15 @@ Upload room photos, configure real-world dimensions, specify furniture requireme
 
 - **Room projects:** Start with a built-in room preset or create a blank project. Room dimensions, doors, windows, and reference photos are saved with the project.
 - **Interactive floor plan:** Add furniture from the catalog, drag it around the plan, rotate it, lock it, or remove it.
+- **Synchronized 3D studio:** Switch between the 2D blueprint, split view, and a procedural Three.js room with orbit, walkthrough, and top-down cameras. Furniture moves and rotations stay in sync between views.
+- **Live materials:** Customize wall paint and treatments, flooring and rugs, and furniture wood, upholstery, and hardware finishes. Choices persist in the project.
+- **Furniture picks & BOM:** Compare dimensioned budget, mid-range, and luxury reference options; try sizes in the room with boundary, overlap, and clearance checks; track a target budget; export a CSV or printable checklist.
 - **Layout generation:** Generate a starting arrangement and see a placement score and warnings for boundaries, overlaps, doors, and windows.
 - **Design palette:** Review and copy suggested color swatches for the selected style.
 - **Exports:** Download the floor plan as a PNG or save the complete project as JSON.
 - **Local persistence:** Projects and photos are stored in the visitor's browser using IndexedDB.
 
-The planner uses a deterministic mock adapter. Projects and photos stay in the visitor's browser and do not sync between people or devices. Uploaded photos are not analyzed by a live vision model.
+The planner uses a deterministic mock adapter. Furniture prices are indicative estimates, not live retailer listings or inventory. Projects and photos stay in the visitor's browser and do not sync between people or devices. Uploaded photos are not analyzed by a live vision model.
 
 ---
 
@@ -24,6 +27,7 @@ The planner uses a deterministic mock adapter. Projects and photos stay in the v
 
 - **Framework:** [Next.js](https://nextjs.org) (App Router) + TypeScript
 - **Styling & Motion:** Tailwind CSS, [Framer Motion](https://framer.com), Lucide Icons
+- **3D Rendering:** Three.js, React Three Fiber, and Drei
 - **Validation & Solver:** Zod schema validation + deterministic spatial boundary and clearance checks
 - **AI Layer:** Deterministic mock adapter (no external AI key required)
 - **Storage:** Browser-local IndexedDB
@@ -78,7 +82,8 @@ npm run dev
 │   │   ├── studio/page.tsx      # Interactive design workspace
 │   │   ├── page.tsx             # Landing page
 │   │   └── globals.css
-│   ├── data/                    # Room presets and furniture catalogs
+│   ├── components/studio/       # Client-only 3D room renderer
+│   ├── data/                    # Room presets, furniture catalogs, and product estimates
 │   ├── lib/
 │   │   ├── ai/                  # Deterministic mock layout adapter
 │   │   ├── schemas/             # Zod schemas for projects and layout data
@@ -105,8 +110,8 @@ npm run dev
 
 - [ ] Live photo analysis, spatial photo tags, and before/after concept comparisons
 - [ ] Expanded design briefs with lighting, materials, and printable PDF export
-- [ ] Isometric 3D room walkthrough view synced with 2D floor plan coordinates
-- [ ] Real-time furniture catalog links & automated bill-of-materials (BOM) estimator
+- [x] Isometric 3D room view synced with 2D floor plan coordinates
+- [x] Dimension-checked furniture recommendations and budget/BOM exports (indicative estimates, no live retailer feed)
 - [ ] Multi-room floor plan linking for full-apartment layouts
 - [ ] Cloud storage adapter (S3 / Cloudflare R2) for hosted deployments
 
