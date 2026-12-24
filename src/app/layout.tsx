@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from 'next'
 import './globals.css'
 
 export const metadata: Metadata = {
-  metadataBase: new URL('https://ubsudhishna-ai.github.io/Interior-Design/'),
+  metadataBase: new URL('https://interior-design-gold-mu.vercel.app/'),
   title: 'RoomCraft AI — Interactive Interior Design Studio',
   description: 'Design your perfect space with AI-assisted room planning. Upload photos, configure dimensions, and generate ergonomic furniture layouts with an interactive 2D floor plan canvas.',
   keywords: ['interior design', 'room planner', 'floor plan', 'furniture layout', 'home design', 'AI design'],
@@ -13,7 +13,7 @@ export const metadata: Metadata = {
   openGraph: {
     type: 'website',
     locale: 'en_US',
-    url: 'https://ubsudhishna-ai.github.io/Interior-Design/',
+    url: 'https://interior-design-gold-mu.vercel.app/',
     siteName: 'RoomCraft AI',
     title: 'RoomCraft AI — Interactive Interior Design Studio',
     description: 'Design your perfect space with AI-assisted room planning.',
