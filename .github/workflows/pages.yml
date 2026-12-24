@@ -41,6 +41,8 @@ jobs:
           npm run lint
           npm run typecheck
       - name: Build static site
+        env:
+          GITHUB_PAGES: 'true'
         run: npm run build
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
